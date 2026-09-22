@@ -19,6 +19,7 @@ class ParseSpectronautSetupTests {
         val spectronautSetup = parser?.parseSetup(filePath)
         val selRun = spectronautSetup?.runs?.find{it.condition == "5191"}
         assert(selRun?.name == "7288_Liu_DIA_17985_15SPD.d")
+        assert(spectronautSetup?.normalisation == true)
     }
 
 

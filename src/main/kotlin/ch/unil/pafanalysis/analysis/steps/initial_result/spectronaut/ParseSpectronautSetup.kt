@@ -13,6 +13,8 @@ class ParseSpectronautSetup() {
         val softwareVersion = lines.find{ s -> s.contains("^Spectronaut".toRegex())}?.trim()
         val analysisType = lines.find{ s -> s.contains("^Analysis Type".toRegex())}?.trim()?.replace("^(.+:\\s*)".toRegex(), "")
         val analysisDate = lines.find{ s -> s.contains("^Analysis Date".toRegex())}?.trim()?.replace("^(.+:\\s)".toRegex(), "")
+        val normalisationString = lines.find{ s -> s.contains("Cross-Run Normalization".toRegex())}?.trim()?.replace("^(.+:\\s)".toRegex(), "")
+        val normalisation = if(normalisationString == "True") true else if(normalisationString == "False") false else null
 
         val runParts = getRunParts(lines.dropWhile{ !it.contains("[BEGIN-SETUP]") }.dropLastWhile { !it.contains("[END-SETUP]") })
 
@@ -20,6 +22,7 @@ class ParseSpectronautSetup() {
             softwareVersion = softwareVersion,
             analysisType = analysisType,
             analysisDate = analysisDate,
+            normalisation = normalisation,
             runs = runParts.map{ parseRuns(it) },
             libraries = parseLibraries(getLinesForField(runParts.first(), "Libraries Used")),
             proteinDBs = parseProteinDBs(getLinesForField(runParts.first(), "Protein Databases Used"))

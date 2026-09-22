@@ -148,12 +148,17 @@ class InitialResultPdf() : PdfCommon() {
         return if (initialResult.spectronautSetup != null) {
             val analysisDate = initialResult.spectronautSetup.analysisDate?.replace(Regex("\\s+\\d+.+UTC.+"), "")
 
-            val myList = listOf(
+            val myListBase = listOf(
                 Pair("Default intensity column:", listOf(intCol)),
-                Pair("Software version: ", listOf(initialResult?.softwareVersion ?: "")),
+                Pair("Software version: ", listOf(initialResult.softwareVersion ?: "")),
                 Pair("Analysis date: ", listOf(analysisDate ?: "")),
-                Pair("Fasta files:", initialResult.fastaFiles ?: emptyList()),
             )
+
+            val myListNorm = if(initialResult.spectronautSetup.normalisation != null){
+                myListBase.plus(Pair("Cross-run normalization: ", listOf(if(initialResult.spectronautSetup.normalisation) "True" else "False")))
+            } else myListBase
+
+            val myList = myListNorm.plus(Pair("Fasta files:", initialResult.fastaFiles ?: emptyList()))
 
             if(initialResult.spectronautSetup.libraries?.isNotEmpty() == true){
                 myList.plusElement(Pair("Libraries:", initialResult.spectronautSetup.libraries?.map { it.name ?: "" } ?: emptyList()))
