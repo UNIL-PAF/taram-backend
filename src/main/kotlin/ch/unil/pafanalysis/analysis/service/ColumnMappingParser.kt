@@ -97,16 +97,16 @@ class ColumnMappingParser {
     ): Pair<ColumnMapping, CommonResult> {
         val cols = parseSpectronautColumns(columns, colTypes)
 
-        if(cols.expNames.isEmpty()) throw StepException("Could not parse column names from spectronaut result.")
+        if(cols?.expNames?.isEmpty() == true) throw StepException("Could not parse column names from spectronaut result.")
 
         val colMapping = ColumnMapping(
-            experimentDetails = cols.expDetails,
-            experimentNames = cols.expNames.toList(),
-            intCol = if (cols.expFields.contains("Quantity")) "Quantity" else null
+            experimentDetails = cols?.expDetails,
+            experimentNames = cols?.expNames?.toList(),
+            intCol = if (cols?.expFields?.contains("Quantity") == true) "Quantity" else null
         )
 
         val commonResult = CommonResult(
-            headers = cols.headers
+            headers = cols?.headers
         )
         return Pair(colMapping, commonResult)
     }
@@ -176,7 +176,7 @@ class ColumnMappingParser {
     }
 
 
-    private fun parseSpectronautColumns(columnsOrig: List<String>?, colTypes: List<ColType>?):ColumnsParsed {
+    private fun parseSpectronautColumns(columnsOrig: List<String>?, colTypes: List<ColType>?):ColumnsParsed? {
         // Remove trailing " (Settings)"
         val columns = columnsOrig?.map{it.replace(Regex("\\s\\(Settings\\)$"), "")}
         val allEndings = columns?.map{c -> c.split(".").last()}
@@ -185,24 +185,14 @@ class ColumnMappingParser {
             a + (v to (a[v]?.plus(1) ?: 1))
         }
 
-        val selField = endingSizes?.toList()?.maxByOrNull { it.second }!!.first
-        val selCols = columns.filter{it.matches(Regex(".+${selField}$"))}
-        val (commonStart, commonEnd) = ParseSpectronautColNames.getCommonStartAndEnd(selCols, selField)
-        val dynRegex = Regex("^.*?_${commonStart}(.+)${commonEnd}.+")
+        val matches =  if((endingSizes?.values?.maxOrNull() ?: 0) <= 1){
+            parseSpectronautSingleCol(columns)
+        }else{
+            parseSpectronautMultiCols(columns, endingSizes)
+        }
 
-        return columns.foldIndexed(ColumnsParsed()) { i, acc, s ->
-            val matchResult = if(dynRegex.matches(s)){
-                val myMatch = dynRegex.matchEntire(s)
-                if(myMatch != null){
-                    val a = myMatch.groupValues[1]
-                    // remove all "min" and "DIA"
-                    val b = a.replace(Regex("_\\d+min_.*"), "")
-                    val c = b.replace(Regex("_DIA.*"), "")
-                    val d = c.replace(Regex("^_"), "")
-                    d
-                } else null
-            } else null
-
+        return columns?.foldIndexed(ColumnsParsed()) { i, acc, s ->
+            val matchResult = matches?.get(i)
             val colField = s.split(".").last()
 
             val accWithExp = if (matchResult != null) {
@@ -211,7 +201,7 @@ class ColumnMappingParser {
                     expFields = acc.expFields.plus(colField),
                     headers = acc.headers.plus(
                         Header(
-                            name = matchResult + "." + colField,
+                            name = "$matchResult.$colField",
                             idx = i,
                             type = colTypes?.get(i),
                             experiment = Experiment(name = matchResult, field = colField)
@@ -231,6 +221,53 @@ class ColumnMappingParser {
             } else acc.copy(headers = acc.headers.plus(Header(name = s, idx = i, type = colTypes?.get(i))))
             accWithExp
         }
+
+    }
+
+    private fun parseSpectronautSingleCol(columns: List<String>?):List<String?>? {
+        val selField = "Quantity"
+        val fltCols = columns?.map{it.replace(Regex("^.+?_(?=([A-Za-z0-9]))"), "")}
+        val selCols = fltCols?.find{it.matches(Regex(".+${selField}$"))}
+            ?.replace(selField, "")
+
+        if(selCols == null) return null
+
+        return fltCols.map{ c ->
+            val found = c.contains(selCols)
+            if(found){
+                c.replace(Regex("_\\d+min_.*"), "")
+                    .replace(Regex("_DIA.*"), "")
+                    .replace(Regex("^_"), "")
+                    .replace(Regex("_d\\d+.*"), "")
+                    .replace(Regex("_\\d+ul*"), "")
+            }else null
+        }
+    }
+
+
+    private fun parseSpectronautMultiCols(columns: List<String>?, endingSizes: Map<String, Int>?):List<String?>?  {
+        val selField = endingSizes?.toList()?.maxByOrNull { it.second }!!.first
+        val selCols = columns?.filter{it.matches(Regex(".+${selField}$"))}
+        val (commonStart, commonEnd) = ParseSpectronautColNames.getCommonStartAndEnd(selCols, selField)
+        val dynRegex = Regex("^.*?_${commonStart}(.+)${commonEnd}.+")
+
+        val matches: List<String?>? = columns?.map{ s ->
+            if(dynRegex.matches(s)){
+                val myMatch = dynRegex.matchEntire(s)
+                if(myMatch != null){
+                    val a = myMatch.groupValues[1]
+                    // remove all "min" and "DIA"
+                    val b = a.replace(Regex("_\\d+min_.*"), "")
+                    val c = b.replace(Regex("_DIA.*"), "")
+                    val d = c.replace(Regex("^_"), "")
+                    d
+                } else null
+            } else null
+        }
+
+        return matches
+
+
     }
 
     private fun getMaxQuantExperiments(
