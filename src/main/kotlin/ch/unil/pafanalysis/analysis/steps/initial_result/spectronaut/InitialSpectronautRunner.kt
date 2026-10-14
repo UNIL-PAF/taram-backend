@@ -38,9 +38,10 @@ class InitialSpectronautRunner() {
 
     fun createInitialSpectronautResult(
         spectronautPath: String?,
+        resFile: String?,
         table: Table?
     ): InitialResult {
-        val spectronautSetup = parseSetupFile(spectronautPath)
+        val spectronautSetup = parseSetupFile(spectronautPath, resFile)
 
         return InitialResult(
             fastaFiles = spectronautSetup?.proteinDBs?.map{it.fileName ?: ""},
@@ -49,12 +50,22 @@ class InitialSpectronautRunner() {
         )
     }
 
-    private fun parseSetupFile(spectronautPath: String?): SpectronautSetup? {
-        val dir = File(spectronautPath)
-        val fileFilter: FileFilter = WildcardFileFilter("*.setup.txt")
-        val files = dir.listFiles(fileFilter)
-        val setupFile = if (files.isNotEmpty()) files[0] else null
+    private fun parseSetupFile(spectronautPath: String?, resFile: String?): SpectronautSetup? {
+        val setupFile = findSetupFile(spectronautPath, resFile)
         return if(setupFile != null) parser?.parseSetup(setupFile) else null
+    }
+
+    // there might be several setup files: take the one with the same name as the selected result file
+    // (e.g. "X_Report_NO-NORM.tsv" -> "X_Report_NO-NORM.setup.txt"), otherwise the closest match
+    fun findSetupFile(spectronautPath: String?, resFile: String?): File? {
+        val setupSuffix = ".setup.txt"
+        val fileFilter: FileFilter = WildcardFileFilter("*$setupSuffix")
+        val files = File(spectronautPath).listFiles(fileFilter)?.toList() ?: emptyList()
+        if(files.size <= 1 || resFile == null) return files.firstOrNull()
+
+        val resBaseName = File(resFile).nameWithoutExtension
+        return files.find { it.name.removeSuffix(setupSuffix) == resBaseName }
+            ?: files.maxByOrNull { it.name.removeSuffix(setupSuffix).commonPrefixWith(resBaseName).length }
     }
 
 }

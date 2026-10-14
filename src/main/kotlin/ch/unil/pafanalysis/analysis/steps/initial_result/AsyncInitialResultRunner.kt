@@ -187,7 +187,7 @@ class AsyncInitialResultRunner(): CommonStep(){
         columnInfoRepository?.saveAndFlush(originalTableAndInfo.columnInfo)
 
         val newTableHash = Crc32HashComputations().computeFileHash(File(getOutputRoot() + originalTableAndInfo.tablePath))
-        val freshResult = createInitialResult(resultPath, resultType, originalTableAndInfo.table)?.copy(initialCommonResult = originalTableAndInfo.commonResult)
+        val freshResult = createInitialResult(resultPath, analysisStep?.analysis?.result?.resFile, resultType, originalTableAndInfo.table)?.copy(initialCommonResult = originalTableAndInfo.commonResult)
         val initialResult = freshResult?.copy(initialTablePath = initialTablePath)
 
         // for spectronaut we can try to get the groups from the setup
@@ -295,12 +295,13 @@ class AsyncInitialResultRunner(): CommonStep(){
 
     private fun createInitialResult(
         resultPath: String?,
+        resFile: String?,
         type: ResultType,
         table: Table?,
     ): InitialResult? {
         val initialRes = when (type){
             ResultType.MaxQuant -> InitialMaxQuantRunner.createInitialMaxQuantResult(resultPath, "/parameters.txt")
-            ResultType.Spectronaut -> initialSpectronautRunner?.createInitialSpectronautResult(resultPath, table)
+            ResultType.Spectronaut -> initialSpectronautRunner?.createInitialSpectronautResult(resultPath, resFile, table)
             ResultType.FragPipe -> InitialFragPipeRunner.createInitialResult(resultPath, "/fragpipe.workflow")
         }
         return initialRes?.copy(nrProteinGroups = table?.cols?.get(0)?.size)
