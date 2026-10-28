@@ -4,7 +4,6 @@ import ch.unil.pafanalysis.analysis.model.*
 import ch.unil.pafanalysis.results.model.ResultType
 import java.io.BufferedReader
 import java.io.FileReader
-import java.util.*
 
 class ReadTableData {
 
@@ -40,100 +39,85 @@ class ReadTableData {
         selColumns: List<String>,
         nanStrings: List<String>? = null
     ): List<List<Double>> {
-        val reader = BufferedReader(FileReader(resultTablePath))
+        return openReader(resultTablePath).use { reader ->
+            // the first line is the header
+            val header = reader.readLine().split(SEP)
+            val selIdx = header.indices.filter { selColumns.contains(header[it]) }
+            val cols = selIdx.map { ArrayList<Double>() }
 
-        // the first line is the header
-        val header = reader.readLine().split("\t")
-
-        val selIdx = header.foldIndexed(emptyList<Int>()) { i, acc, col ->
-            if (selColumns.contains(col)) acc + i else acc
-        }
-
-        return reader.readLines().fold(selIdx.map { emptyList<Double>() }) { acc, l ->
-            val cols: List<String> = l.split("\t")
-            val colVals: List<Double> = selIdx.map {
-                if (nanStrings != null && nanStrings.contains(cols[it])) {
-                    Double.NaN
-                } else {
-                    cols[it].toDouble()
+            reader.forEachLine { l ->
+                val row = l.split(SEP)
+                selIdx.forEachIndexed { k, i ->
+                    val c = row[i]
+                    cols[k].add(if (nanStrings != null && nanStrings.contains(c)) Double.NaN else c.toDouble())
                 }
             }
-            acc.mapIndexed { index, list -> list + colVals[index] }
+            cols
         }
     }
 
     fun getRows(resultTablePath: String?, headers: List<Header>?): List<List<Any>>? {
-        val reader = BufferedReader(FileReader(resultTablePath))
-        // ignore the first line, it is the header
-        reader.readLine()
+        return openReader(resultTablePath).use { reader ->
+            // ignore the first line, it is the header
+            reader.readLine()
 
-        val rowsStrings: List<List<String>> = reader.readLines().fold(mutableListOf()) { acc, r ->
-            val line: List<String> = r.split("\t")
-            acc.add(line)
-            acc
+            val rows = ArrayList<List<Any>>()
+            reader.forEachLine { l ->
+                rows.add(l.split(SEP).mapIndexed { i, c ->
+                    if (headers?.get(i)?.type == ColType.NUMBER) parseNumber(c) else c
+                })
+            }
+            rows
         }
-
-        return rowsStrings.map{ row -> row.mapIndexed{ i, col ->
-            if (headers?.get(i)?.type == ColType.NUMBER) {
-                if (col.isNotEmpty() && col != "Filtered") col.toDouble() else Double.NaN
-            } else col
-        }}
     }
 
     fun getTableWithoutHeaders(resultTablePath: String?): Table? {
-        val sep = "\t"
-        val reader = BufferedReader(FileReader(resultTablePath))
-        val headers = reader.readLine().split(sep).mapIndexed{ i, h -> Header(name = h, idx = i)}
+        return openReader(resultTablePath).use { reader ->
+            val headerNames = reader.readLine().split(SEP)
+            // type is null as long as we only saw empty values
+            val types = arrayOfNulls<ColType>(headerNames.size)
+            val cols: List<ArrayList<String>> = headerNames.map { ArrayList<String>() }
 
-        val rowsStrings: List<List<String>> = reader.readLines().fold(mutableListOf()) { acc, r ->
-            val line: List<String> = r.split(sep)
-            acc.add(line)
-            acc
-        }
+            reader.forEachLine { l ->
+                val row = l.split(SEP)
+                if (row.size != headerNames.size) throw IndexOutOfBoundsException("Row has ${row.size} columns, header has ${headerNames.size}.")
 
-        val table = rowsStrings.fold(Table(cols = Collections.nCopies(headers!!.size, emptyList<Any>()), headers = headers)){ acc, row ->
-            val newCols = row.mapIndexed{ i, col ->
-                acc.cols?.get(i)?.plusElement(col)!!
+                for (i in types.indices) {
+                    val c = row[i]
+                    // once a column is CHARACTER it stays CHARACTER
+                    if (c.isNotEmpty() && types[i] != ColType.CHARACTER) {
+                        types[i] = if (isNumber(c)) ColType.NUMBER else ColType.CHARACTER
+                    }
+                }
+                row.forEachIndexed { i, c -> cols[i].add(c) }
             }
-            val newHeaders = acc.headers?.mapIndexed { i, header ->
-                val col = row[i]
-                if(col.isEmpty() || header.type == ColType.CHARACTER) header
-                else if(col.toDoubleOrNull() != null) header.copy(type = ColType.NUMBER)
-                else header.copy(type = ColType.CHARACTER)
-            }
-            Table(cols = newCols, headers = newHeaders)
-        }
 
-        val mappedCols = table.cols?.mapIndexed{ i, col ->
-            col.map{ a ->
-                val c = a as String
-                if (table.headers?.get(i)?.type == ColType.NUMBER) {
-                    if (c.isNotEmpty() && c != "Filtered") c.toDouble() else Double.NaN
-                } else c
+            val headers = headerNames.mapIndexed { i, h -> Header(name = h, idx = i, type = types[i]) }
+            val mappedCols: List<List<Any>> = cols.mapIndexed { i, col ->
+                if (headers[i].type == ColType.NUMBER) col.map { parseNumber(it) } else col
             }
+            Table(cols = mappedCols, headers = headers)
         }
-
-        return table.copy(cols = mappedCols)
     }
 
     fun getTable(resultTablePath: String?, headers: List<Header>?): Table {
-        val reader = BufferedReader(FileReader(resultTablePath))
-        // ignore the first line, it is the header
-        reader.readLine()
+        val isNumber = headers!!.map { it.type == ColType.NUMBER }
 
-        val rowsStrings: List<List<String>> = reader.readLines().fold(mutableListOf()) { acc, r ->
-            val line: List<String> = r.split("\t")
-            acc.add(line)
-            acc
-        }
+        val cols: List<List<Any>> = openReader(resultTablePath).use { reader ->
+            // ignore the first line, it is the header
+            reader.readLine()
 
-        val cols: List<List<Any>> = rowsStrings.fold(Collections.nCopies(headers!!.size, emptyList<Any>())) { acc, r ->
-            r.mapIndexed { i, c ->
-                val colVal = if (headers[i].type == ColType.NUMBER) {
-                    if (c.isNotEmpty() && c != "Filtered") c.toDouble() else Double.NaN
-                } else c
-                acc[i].plus(colVal)
+            var cols: List<ArrayList<Any>> = headers.map { ArrayList<Any>() }
+            reader.forEachLine { l ->
+                val row = l.split(SEP)
+                if (row.size > cols.size) throw IndexOutOfBoundsException("Row has ${row.size} columns, expected ${cols.size}.")
+                // a shorter row drops the remaining columns
+                if (row.size < cols.size) cols = cols.subList(0, row.size)
+                row.forEachIndexed { i, c ->
+                    cols[i].add(if (isNumber[i]) parseNumber(c) else c)
+                }
             }
+            cols
         }
         return Table(headers, cols)
     }
@@ -155,12 +139,7 @@ class ReadTableData {
 
     fun getDoubleMatrixByRow(table: Table?, headers: List<Header>): List<List<Double>> {
         val matrix = getDoubleMatrix(table, headers)
-        val initialList: List<List<Double>> = emptyList()
-        val rowNr = matrix[0].size - 1
-        return (0..rowNr).fold(initialList){ acc, i ->
-            val row: List<Double> = matrix.map{it[i]}
-            acc.plusElement(row)
-        }
+        return transpose(matrix)
     }
 
     fun getStringMatrix(table: Table?, headers: List<Header>): List<List<String>> {
@@ -171,23 +150,12 @@ class ReadTableData {
 
     fun getStringMatrixByRow(table: Table?, headers: List<Header>): List<List<String>> {
         val matrix = getStringMatrix(table, headers)
-        val initialList: List<List<String>> = emptyList()
-        val rowNr = matrix[0].size - 1
-        return (0..rowNr).fold(initialList){ acc, i ->
-            val row: List<String> = matrix.map{it[i]}
-            acc.plusElement(row)
-        }
+        return transpose(matrix)
     }
 
     fun getDoubleMatrixByRow(table: Table?, field: String?, expDetails: Map<String, ExpInfo>?, group: String? = null): Pair<List<Header>, List<List<Double>>> {
         val matrix = getDoubleMatrix(table, field, expDetails, group)
-        val initialList: List<List<Double>> = emptyList()
-        val rowNr = matrix.second[0].size - 1
-        val byRow = (0..rowNr).fold(initialList){ acc, i ->
-            val row: List<Double> = matrix.second.map{it[i]}
-            acc.plusElement(row)
-        }
-        return Pair(matrix.first, byRow)
+        return Pair(matrix.first, transpose(matrix.second))
     }
 
     fun getDoubleColumn(table: Table?, headerName: String): List<Double>? {
@@ -215,6 +183,32 @@ class ReadTableData {
         val header = table?.headers?.find { it.idx == headerIdx } ?: return null
         if(header.type != ColType.CHARACTER) throw Exception("Cannot extract string from non-character column.")
         return table.cols?.get(header.idx)?.map { it as? String ?: "" }
+    }
+
+    private fun <T> transpose(matrix: List<List<T>>): List<List<T>> {
+        return (0 until matrix[0].size).map { i -> matrix.map { it[i] } }
+    }
+
+    private fun openReader(path: String?): BufferedReader {
+        return BufferedReader(FileReader(path), 1 shl 16)
+    }
+
+    private fun parseNumber(c: String): Double {
+        return if (c.isNotEmpty() && c != "Filtered") c.toDouble() else Double.NaN
+    }
+
+    // same result as "toDoubleOrNull() != null", which is slow since it validates the string with a regex
+    private fun isNumber(c: String): Boolean {
+        return try {
+            java.lang.Double.parseDouble(c)
+            true
+        } catch (e: NumberFormatException) {
+            false
+        }
+    }
+
+    companion object {
+        private const val SEP = "\t"
     }
 
 }
