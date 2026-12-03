@@ -70,4 +70,23 @@ class FixFilterRunnerTests {
         assert(resTable!!.cols?.get(0)?.size == 4761)
     }
 
+    @Test
+    fun checkExcludedGroup() {
+        val allParams = GroupFilterParams(5, FilterInGroup.ALL_GROUPS.value, "LFQ.intensity", zeroIsInvalid = true, excludedGroups = listOf("KO"))
+        val oneParams = allParams.copy(filterInGroup = FilterInGroup.ONE_GROUP.value)
+        val allRes = runner?.run(table, allParams, colInfo)
+        val oneRes = runner?.run(table, oneParams, colInfo)
+        // with a single remaining group, "each group" and "at least one group" are equivalent
+        assert(allRes!!.cols?.get(0)?.size == oneRes!!.cols?.get(0)?.size)
+        // ignoring KO can only keep more rows than requiring both groups
+        assert(allRes.cols?.get(0)?.size!! >= 4761)
+    }
+
+    @Test
+    fun checkAllGroupsExcludedException() {
+        val params = GroupFilterParams(5, FilterInGroup.ONE_GROUP.value, "LFQ.intensity", zeroIsInvalid = true, excludedGroups = listOf("KO", "WT"))
+        val exception: Exception = assertThrows { runner?.run(table, params, colInfo) }
+        assert(exception.message!!.contains("At least one group has to be selected."))
+    }
+
 }

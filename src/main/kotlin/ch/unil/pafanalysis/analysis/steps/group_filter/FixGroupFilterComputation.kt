@@ -10,17 +10,18 @@ import org.springframework.stereotype.Service
 class FixGroupFilterComputation() {
 
     fun run(table: Table?, params: GroupFilterParams?, columnInfo: ColumnInfo?): Table? {
-        if (columnInfo?.columnMapping?.experimentDetails == null || columnInfo?.columnMapping?.experimentDetails.values.any { it.isSelected == true && it.group == null }) throw Exception(
+        if (columnInfo?.columnMapping?.experimentDetails == null || columnInfo.columnMapping.experimentDetails.values.any { it.isSelected == true && it.group == null }) throw Exception(
             "Please specify your groups in the Analysis parameters."
         )
-        val field = params?.field ?: columnInfo?.columnMapping?.intCol
-        val expDetails = columnInfo?.columnMapping?.experimentDetails
-        val validGroups = getValidGroups(table, expDetails, field, params?.zeroIsInvalid)
+        val field = params?.field ?: columnInfo.columnMapping.intCol
+        val expDetails = columnInfo.columnMapping.experimentDetails
+        val validGroups = getValidGroups(table, expDetails, field, params?.zeroIsInvalid, params?.excludedGroups)
+        if (validGroups.isNullOrEmpty()) throw Exception("At least one group has to be selected.")
 
         val validRows: List<Boolean>? = when (params?.filterInGroup) {
-            FilterInGroup.ONE_GROUP.value -> checkOneGroup(validGroups, params?.minNrValid)
-            FilterInGroup.ALL_GROUPS.value -> checkAllGroups(validGroups, params?.minNrValid)
-            FilterInGroup.TOTAL.value -> checkTotal(validGroups, params?.minNrValid)
+            FilterInGroup.ONE_GROUP.value -> checkOneGroup(validGroups, params.minNrValid)
+            FilterInGroup.ALL_GROUPS.value -> checkAllGroups(validGroups, params.minNrValid)
+            FilterInGroup.TOTAL.value -> checkTotal(validGroups, params.minNrValid)
             else -> throw Exception("FilterInGroup parameter must be defined.")
         }
 
@@ -60,13 +61,15 @@ class FixGroupFilterComputation() {
         }
     }
 
-    private fun getValidGroups(table: Table?, expDetails: Map<String, ExpInfo>?, field: String?, zeroIsInvalid: Boolean?): List<List<Int>>? {
+    private fun getValidGroups(table: Table?, expDetails: Map<String, ExpInfo>?, field: String?, zeroIsInvalid: Boolean?, excludedGroups: List<String>?): List<List<Int>>? {
         val headerGroups: Map<String?, List<Header>>? =
-            table?.headers?.filter { it.experiment?.field == field}?.groupBy { expDetails?.get(it.experiment?.name)?.group }?.filter { it.key != null }
+            table?.headers?.filter { it.experiment?.field == field}?.groupBy { expDetails?.get(it.experiment?.name)?.group }
+                ?.filter { it.key != null && excludedGroups?.contains(it.key) != true }
 
         return headerGroups?.mapValues { it ->
+
             it.value.fold(emptyList<Int>()) { acc, el ->
-                val col = table?.cols?.get(el.idx)
+                val col = table.cols?.get(el.idx)
                 val l: List<Boolean> = col?.map { a ->
                     val r = a as? Double
                     (r?.isNaN() == false && (zeroIsInvalid != true || r != 0.0))

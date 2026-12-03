@@ -56,6 +56,7 @@ class GroupFilterRunner() : CommonStep(), CommonRunner {
         return "Parameter(s) changed:"
             .plus(if (params.minNrValid != origParams?.minNrValid) " [Minimal number of valid: ${params.minNrValid}]" else "")
             .plus(if (params.filterInGroup != origParams?.filterInGroup) " [Number of valid entries required in: ${filterInGroupText}]" else "")
+            .plus(if ((params.excludedGroups ?: emptyList()) != (origParams?.excludedGroups ?: emptyList<String>())) " [Excluded groups: ${params.excludedGroups?.joinToString(", ") ?: "none"}]" else "")
     }
 
 }

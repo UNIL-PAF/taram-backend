@@ -4,7 +4,8 @@ data class GroupFilterParams (
     val minNrValid: Int? = null,
     val filterInGroup: String? = null,
     val field: String? = null,
-    val zeroIsInvalid: Boolean? = null
+    val zeroIsInvalid: Boolean? = null,
+    val excludedGroups: List<String>? = null
 )
 
 enum class FilterInGroup(val value: String, val text: String) {

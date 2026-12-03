@@ -41,13 +41,16 @@ class GroupFilterPdf() : PdfCommon() {
     private fun getParams(step: AnalysisStep): Div {
         val parsedParams = gson.fromJson(step.parameters, GroupFilterParams::class.java)
 
-        val groupTxt = mapOf<String, String>("one_group" to "one group", "all_groups" to "all groups", "total" to "total")
+        val groupTxt = mapOf<String, String>("one_group" to "at least one group", "all_groups" to "all groups", "total" to "total")
 
         val myIntField = if(parsedParams.field != null) parsedParams.field else step.columnInfo?.columnMapping?.intCol
 
         val p = getParagraph("Only keep rows where ", dense = true)
         p.add(getText(myIntField ?: "", italic = true))
-        p.add(getText(" has at least ${parsedParams.minNrValid} valid value(s) in ${groupTxt[parsedParams.filterInGroup]}."))
+        p.add(getText(" has ${parsedParams.minNrValid} valid value(s) in ${groupTxt[parsedParams.filterInGroup]}."))
+        if (!parsedParams.excludedGroups.isNullOrEmpty()) {
+            p.add(getText(" Groups not considered: ${parsedParams.excludedGroups.joinToString(", ")}."))
+        }
 
         val d = Div()
         d.add(p)
