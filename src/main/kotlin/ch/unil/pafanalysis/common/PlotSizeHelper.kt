@@ -8,6 +8,7 @@ object PlotSizeHelper {
     fun getPlotHeigthRatio(type: String?): Double {
         val ratio =  when(type){
             AnalysisStepType.UMAP.value -> 0.8
+            AnalysisStepType.UPSET_PLOT.value -> 0.5
             AnalysisStepType.PCA.value -> 0.8
             AnalysisStepType.SCATTER_PLOT.value -> 0.9
             AnalysisStepType.BOXPLOT.value -> 0.5
@@ -35,6 +36,7 @@ object PlotSizeHelper {
         val width = 3000.0
         val zoom = when(type){
             AnalysisStepType.UMAP.value -> 5
+            AnalysisStepType.UPSET_PLOT.value -> 3
             AnalysisStepType.PCA.value -> 5
             AnalysisStepType.SCATTER_PLOT.value -> 4
             AnalysisStepType.BOXPLOT.value -> 3

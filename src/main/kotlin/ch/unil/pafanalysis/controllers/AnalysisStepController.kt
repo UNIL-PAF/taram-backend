@@ -9,6 +9,7 @@ import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import ch.unil.pafanalysis.analysis.steps.initial_result.InitialResultRunner
 import ch.unil.pafanalysis.analysis.steps.one_d_enrichment.FullEnrichmentTable
 import ch.unil.pafanalysis.analysis.steps.one_d_enrichment.OneDEnrichmentRunner
+import ch.unil.pafanalysis.analysis.steps.upset_plot.UpsetPlotRunner
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.io.FileSystemResource
 import org.springframework.core.io.Resource
@@ -42,6 +43,9 @@ class AnalysisStepController {
 
     @Autowired
     private var oneDEnrichmentRunner: OneDEnrichmentRunner? = null
+
+    @Autowired
+    private var upsetPlotRunner: UpsetPlotRunner? = null
 
     @Autowired
     private var stepRunnerRegistry: StepRunnerRegistry? = null
@@ -174,8 +178,15 @@ class AnalysisStepController {
     }
 
     @GetMapping(path = ["/table/{stepId}"])
-    fun getTable(@PathVariable(value = "stepId") stepId: Int, @RequestParam(value = "sel-cols") selCols: String? = null): ResponseEntity<ByteArray>? {
-        val tableFile = analysisStepService?.getTable(stepId, selCols?.split(",")?.map { it.toInt() })
+    fun getTable(@PathVariable(value = "stepId") stepId: Int,
+                 @RequestParam(value = "sel-cols") selCols: String? = null,
+                 // UpSet plot: only the proteins of one intersection or of one set
+                 @RequestParam(value = "upset-intersection") upsetIntersection: Int? = null,
+                 @RequestParam(value = "upset-set") upsetSet: Int? = null): ResponseEntity<ByteArray>? {
+        val selRows = if (upsetIntersection != null || upsetSet != null) {
+            upsetPlotRunner?.getSelectedRows(analysisStepRepository?.findById(stepId), upsetIntersection, upsetSet)
+        } else null
+        val tableFile = analysisStepService?.getTable(stepId, selCols?.split(",")?.map { it.toInt() }, selRows)
         val inputStream: InputStream = FileInputStream(tableFile)
         val contents = inputStream.readAllBytes()
 

@@ -15,6 +15,7 @@ enum class AnalysisStepType(val value: String, val hasPlot: Boolean = false) {
     PCA("pca", true),
     SCATTER_PLOT("scatter-plot", true),
     UMAP("umap", true),
+    UPSET_PLOT("upset-plot", true),
     NORMALIZATION("normalization"),
     SUMMARY_STAT("summary-stat"),
     ORDER_COLUMNS("order-columns"),

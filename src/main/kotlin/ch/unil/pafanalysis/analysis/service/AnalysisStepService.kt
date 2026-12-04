@@ -169,14 +169,15 @@ class AnalysisStepService {
         return step != null
     }
 
-    fun getTable(analysisStepId: Int, selCols: List<Int>? = null): String? {
+    fun getTable(analysisStepId: Int, selCols: List<Int>? = null, selRows: Set<Int>? = null): String? {
         val analysisStep = analysisStepRepo?.findById(analysisStepId)
         val origTable = env?.getProperty("output.path").plus(analysisStep?.resultTablePath)
-        return if(selCols != null){
+        return if(selCols != null || selRows != null){
             val tableContent = ReadTableData().getTableWithoutHeaders(origTable)
             val newTable = Table(
-                headers = tableContent?.headers?.filterIndexed{ i, _ -> selCols.contains(i)}?.mapIndexed{i, a -> a.copy(idx = i)},
-                cols = tableContent?.cols?.filterIndexed{ i, _ -> selCols.contains(i)})
+                headers = tableContent?.headers?.filterIndexed{ i, _ -> selCols == null || selCols.contains(i)}?.mapIndexed{i, a -> a.copy(idx = i)},
+                cols = tableContent?.cols?.filterIndexed{ i, _ -> selCols == null || selCols.contains(i)}
+                    ?.map{ col -> if(selRows == null) col else col.filterIndexed{ r, _ -> selRows.contains(r)} })
             val newTablePath = kotlin.io.path.createTempFile().toString()
             WriteTableData().write(newTablePath, newTable)
             newTablePath

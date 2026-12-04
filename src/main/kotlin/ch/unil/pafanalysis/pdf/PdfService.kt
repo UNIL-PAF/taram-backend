@@ -200,6 +200,7 @@ class PdfService {
             } else when(step?.type){
                 AnalysisStepType.SUMMARY_STAT.value -> "Summary table $stepNr"
                 AnalysisStepType.UMAP.value -> "UMAP plot $stepNr"
+                AnalysisStepType.UPSET_PLOT.value -> "UpSet plot $stepNr"
                 AnalysisStepType.SCATTER_PLOT.value -> "Scatter plot $stepNr"
                 AnalysisStepType.VOLCANO_PLOT.value -> "Volcano plot $stepNr"
                 AnalysisStepType.PCA.value -> "PCA plot $stepNr"

@@ -13,6 +13,7 @@ object StepNames {
             "order-columns"->"Order columns"
             "pca"->"PCA"
             "umap"->"UMAP"
+            "upset-plot"->"UpSet plot"
             "remove-columns"->"Remove columns"
             "remove-imputed"->"Remove imputed"
             "rename-columns"->"Rename headers"
