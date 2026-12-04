@@ -5,7 +5,7 @@ import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.service.AnalysisRepository
 import ch.unil.pafanalysis.analysis.service.AnalysisService
-import ch.unil.pafanalysis.analysis.steps.CommonStep
+import ch.unil.pafanalysis.analysis.steps.StepRunnerRegistry
 import ch.unil.pafanalysis.analysis.steps.StepNames
 import ch.unil.pafanalysis.common.VersionService
 import ch.unil.pafanalysis.results.model.Result
@@ -47,7 +47,7 @@ class PdfService {
     private var analysisService: AnalysisService? = null
 
     @Autowired
-    private var commonStep: CommonStep? = null
+    private var stepRunnerRegistry: StepRunnerRegistry? = null
 
     @Autowired
     private var env: Environment? = null
@@ -306,7 +306,7 @@ class PdfService {
 
     private fun addSteps(steps: List<AnalysisStep>?, document: Document?, pdf: PdfDocument, plotWidth: Float,  zipSelection: ZipDataSelection? = null){
         steps?.forEachIndexed { i, step ->
-            val div = commonStep?.getRunner(step.type)?.createPdf(step, pdf, plotWidth, i + 1)
+            val div = stepRunnerRegistry?.getRunner(step.type)?.createPdf(step, pdf, plotWidth, i + 1)
             if(step.comments != null) div?.add(commentDiv(step.comments))
             div?.setMarginBottom(30f)
             div?.isKeepTogether = true

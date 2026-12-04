@@ -3,16 +3,27 @@ package ch.unil.pafanalysis.analysis.steps.summary_stat
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.ExpInfo
 import ch.unil.pafanalysis.analysis.model.Header
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.common.ReadTableData
 import ch.unil.pafanalysis.common.SummaryStatComputation
 import ch.unil.pafanalysis.common.Table
 import ch.unil.pafanalysis.results.model.ResultType
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
+import org.springframework.beans.factory.annotation.Autowired
 
 @Service
-class AsyncSummaryStatRunner() : CommonStep() {
+class AsyncSummaryStatRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
 
@@ -31,7 +42,7 @@ class AsyncSummaryStatRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun orderHeaders(headers: List<Header>, orderByGroups: Boolean?, groupsOrdered: List<String>?, expDetails: Map<String, ExpInfo>?): List<Header> {
@@ -88,7 +99,7 @@ class AsyncSummaryStatRunner() : CommonStep() {
     ): SummaryStat? {
         val expDetails = step?.columnInfo?.columnMapping?.experimentDetails
         val intCol = params.intCol ?: step?.columnInfo?.columnMapping?.intCol
-        val table = readTableData.getTable(getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
+        val table = readTableData.getTable(stepPaths.getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
         val (headers, ints) = readTableData.getDoubleMatrix(table, intCol, expDetails)
         val groupsOrdered = step?.columnInfo?.columnMapping?.groupsOrdered
         val orderedHeaders = orderHeaders(headers, params.orderByGroups, groupsOrdered, expDetails)

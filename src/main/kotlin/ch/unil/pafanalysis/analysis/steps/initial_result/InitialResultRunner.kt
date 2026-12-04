@@ -5,7 +5,6 @@ import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepStatus
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.layout.element.Div
@@ -13,10 +12,18 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
+import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
+import ch.unil.pafanalysis.analysis.service.AnalysisRepository
 
 
 @Service
-class InitialResultRunner() : CommonStep(), CommonRunner {
+class InitialResultRunner() : CommonRunner {
+
+    @Autowired
+    private var analysisStepRepository: AnalysisStepRepository? = null
+
+    @Autowired
+    private var analysisRepository: AnalysisRepository? = null
 
     @Lazy
     @Autowired

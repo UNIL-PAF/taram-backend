@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.correlation_table
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import ch.unil.pafanalysis.analysis.steps.boxplot.BoxPlot
 import ch.unil.pafanalysis.analysis.steps.one_d_enrichment.OneDEnrichment
@@ -16,9 +15,20 @@ import org.springframework.stereotype.Service
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
+import com.google.gson.Gson
 
 @Service
-class CorrelationTableRunner() : CommonStep(), CommonRunner {
+class CorrelationTableRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private var analysisStepRepository: AnalysisStepRepository? = null
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -38,7 +48,7 @@ class CorrelationTableRunner() : CommonStep(), CommonRunner {
         return env?.getProperty("output.path")
     }
 
-    fun getParameters(step: AnalysisStep?): CorrelationTableParams {
+    override fun getParameters(step: AnalysisStep?): CorrelationTableParams {
         return if (step?.parameters != null) gson.fromJson(
             step?.parameters,
             CorrelationTableParams().javaClass
@@ -50,7 +60,7 @@ class CorrelationTableRunner() : CommonStep(), CommonRunner {
     }
 
     override fun run(oldStepId: Int, step: AnalysisStep?, params: String?): AnalysisStep {
-        val newStep = runCommonStep(type!!, version, oldStepId, false, step, params)
+        val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, false, step, params)
         asyncRunner?.runAsync(oldStepId, newStep)
         return newStep!!
     }

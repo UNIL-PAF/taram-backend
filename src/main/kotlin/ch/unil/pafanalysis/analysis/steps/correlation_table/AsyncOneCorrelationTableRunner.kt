@@ -4,7 +4,6 @@ import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.ColumnMapping
 import ch.unil.pafanalysis.analysis.model.ExpInfo
 import ch.unil.pafanalysis.analysis.model.Header
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.common.*
 import org.springframework.beans.factory.annotation.Autowired
@@ -12,9 +11,20 @@ import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 import java.io.BufferedWriter
 import java.io.FileWriter
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncOneCorrelationTableRunner() : CommonStep() {
+class AsyncOneCorrelationTableRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     @Autowired
     private lateinit var correlationTableComputation: CorrelationTableComputation
@@ -29,7 +39,7 @@ class AsyncOneCorrelationTableRunner() : CommonStep() {
         val funToRun: () -> AnalysisStep? = {
             val params = gson.fromJson(newStep?.parameters, CorrelationTableParams().javaClass)
 
-            val outputRoot = getOutputRoot()
+            val outputRoot = stepPaths.getOutputRoot()
             val table: Table = readTableData.getTable(outputRoot + newStep?.resultTablePath, newStep?.commonResult?.headers)
 
             val selExpDetails = newStep?.columnInfo?.columnMapping?.experimentDetails?.filterValues{it.isSelected == true}
@@ -49,14 +59,14 @@ class AsyncOneCorrelationTableRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun saveResToTable(correlationTable: CorrelationTable?, resultPath: String?): String {
         val currentDateTime: java.util.Date = java.util.Date()
         val currentTimestamp: Long = currentDateTime.time
         val fileName = "correlation_table_$currentTimestamp.txt"
-        val filePath = getOutputRoot() + resultPath + "/" + fileName
+        val filePath = stepPaths.getOutputRoot() + resultPath + "/" + fileName
         writeTable(filePath, correlationTable ?: throw StepException("No enrichment to save."))
         return fileName
     }

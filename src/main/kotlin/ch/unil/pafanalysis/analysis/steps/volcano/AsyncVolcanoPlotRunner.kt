@@ -1,16 +1,27 @@
 package ch.unil.pafanalysis.analysis.steps.volcano
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.common.HeaderTypeMapping
 import ch.unil.pafanalysis.common.ReadTableData
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 import kotlin.math.log10
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
+import org.springframework.beans.factory.annotation.Autowired
 
 @Service
-class AsyncVolcanoPlotRunner() : CommonStep() {
+class AsyncVolcanoPlotRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val hMap = HeaderTypeMapping()
@@ -24,7 +35,7 @@ class AsyncVolcanoPlotRunner() : CommonStep() {
                 results = gson.toJson(volcano),
             )
         }
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun invalidToNull(d: Double?): Double?{
@@ -33,7 +44,7 @@ class AsyncVolcanoPlotRunner() : CommonStep() {
 
     private fun createVolcanoObj(analysisStep: AnalysisStep?): VolcanoPlot {
         val table = readTableData.getTable(
-            getOutputRoot().plus(analysisStep?.resultTablePath),
+            stepPaths.getOutputRoot().plus(analysisStep?.resultTablePath),
             analysisStep?.commonResult?.headers
         )
 

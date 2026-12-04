@@ -2,16 +2,20 @@ package ch.unil.pafanalysis.analysis.steps.normalization
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.ExpInfo
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.common.HeaderTypeMapping
 import ch.unil.pafanalysis.common.ReadTableData
 import ch.unil.pafanalysis.common.Table
 import com.google.common.math.Quantiles
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import org.springframework.beans.factory.annotation.Autowired
 
 @Service
-class NormalizationComputation() : CommonStep() {
+class NormalizationComputation() {
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
 
     private val readTableData = ReadTableData()
     private val hMap = HeaderTypeMapping()
@@ -54,7 +58,7 @@ class NormalizationComputation() : CommonStep() {
 
     private fun computeSelProtNorm(step: AnalysisStep?, params: NormalizationParams, intCol: String?,): List<Double?>? {
         val table = readTableData.getTable(
-            getOutputRoot().plus(step?.resultTablePath),
+            stepPaths.getOutputRoot().plus(step?.resultTablePath),
             step?.commonResult?.headers
         )
 

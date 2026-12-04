@@ -1,7 +1,7 @@
 package ch.unil.pafanalysis.analysis.service
 
 import ch.unil.pafanalysis.analysis.model.*
-import ch.unil.pafanalysis.analysis.steps.CommonStep
+import ch.unil.pafanalysis.analysis.steps.StepRunnerRegistry
 import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import ch.unil.pafanalysis.analysis.steps.boxplot.BoxPlot
 import ch.unil.pafanalysis.analysis.steps.initial_result.InitialResult
@@ -33,7 +33,7 @@ class AnalysisStepService {
     private var env: Environment? = null
 
     @Autowired
-    private var commonStep: CommonStep? = null
+    private var stepRunnerRegistry: StepRunnerRegistry? = null
 
     @Autowired
     private var asyncAnaysisStepService: AsyncAnalysisStepService? = null
@@ -48,7 +48,7 @@ class AnalysisStepService {
     fun updatePlotOptions(stepId: Int, echartsPlot: EchartsPlot): String? {
         return if(analysisStepRepo?.existsById(stepId) == true){
             val step = analysisStepRepo?.findById(stepId)!!
-            commonStep?.getRunner(step.type)?.updatePlotOptions(step, echartsPlot)
+            stepRunnerRegistry?.getRunner(step.type)?.updatePlotOptions(step, echartsPlot)
         }else null
     }
 
@@ -139,7 +139,7 @@ class AnalysisStepService {
         if (relinkRemaining == true && after !== null) {
             asyncAnaysisStepService?.setAllStepsStatus(after, AnalysisStepStatus.IDLE)
 
-            commonStep?.getRunner(after.type)?.run(
+            stepRunnerRegistry?.getRunner(after.type)?.run(
                 after.beforeId!!,
                 after
             )

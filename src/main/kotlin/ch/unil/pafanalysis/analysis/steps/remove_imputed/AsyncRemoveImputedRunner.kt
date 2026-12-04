@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.remove_imputed
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
 import ch.unil.pafanalysis.analysis.service.TableService
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.common.ReadImputationTableData
 import ch.unil.pafanalysis.common.ReadTableData
 import ch.unil.pafanalysis.common.WriteTableData
@@ -11,9 +10,16 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.env.Environment
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import com.google.gson.Gson
 
 @Service
-class AsyncRemoveImputedRunner() : CommonStep() {
+class AsyncRemoveImputedRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    private val gson = Gson()
 
     @Autowired
     private val analysisStepRepo: AnalysisStepRepository? = null
@@ -58,6 +64,6 @@ class AsyncRemoveImputedRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 }

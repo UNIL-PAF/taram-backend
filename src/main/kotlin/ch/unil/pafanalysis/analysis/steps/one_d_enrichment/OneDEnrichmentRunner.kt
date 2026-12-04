@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.one_d_enrichment
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.layout.element.Div
 import org.springframework.beans.factory.annotation.Autowired
@@ -13,9 +12,20 @@ import org.springframework.stereotype.Service
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
+import com.google.gson.Gson
 
 @Service
-class OneDEnrichmentRunner() : CommonStep(), CommonRunner {
+class OneDEnrichmentRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private var analysisStepRepository: AnalysisStepRepository? = null
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -37,7 +47,7 @@ class OneDEnrichmentRunner() : CommonStep(), CommonRunner {
         return env?.getProperty("output.path")
     }
 
-    fun getParameters(step: AnalysisStep?): OneDEnrichmentParams {
+    override fun getParameters(step: AnalysisStep?): OneDEnrichmentParams {
         return if (step?.parameters != null) gson.fromJson(
             step?.parameters,
             OneDEnrichmentParams().javaClass
@@ -49,7 +59,7 @@ class OneDEnrichmentRunner() : CommonStep(), CommonRunner {
     }
 
     override fun run(oldStepId: Int, step: AnalysisStep?, params: String?): AnalysisStep {
-        val newStep = runCommonStep(type!!, version, oldStepId, true, step, params)
+        val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, true, step, params)
         asyncRunner?.runAsync(oldStepId, newStep)
         return newStep!!
     }

@@ -2,15 +2,25 @@ package ch.unil.pafanalysis.analysis.steps.limma
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.Header
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.common.ReadTableData
 import ch.unil.pafanalysis.common.WriteTableData
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncLimmaRunner() : CommonStep() {
+class AsyncLimmaRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val writeTableData = WriteTableData()
@@ -28,7 +38,7 @@ class AsyncLimmaRunner() : CommonStep() {
                 commonResult = newStep.commonResult?.copy(headers = res.headers)
             )
         }
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     data class LimmaRes(val limma: Limma?, val headers: List<Header>?)
@@ -36,7 +46,7 @@ class AsyncLimmaRunner() : CommonStep() {
     fun computeTTest(
         step: AnalysisStep?
     ): LimmaRes {
-        val outputRoot = getOutputRoot()
+        val outputRoot = stepPaths.getOutputRoot()
         val params = gson.fromJson(step?.parameters, LimmaParams().javaClass)
         val table = readTableData.getTable(outputRoot + step?.resultTablePath, step?.commonResult?.headers)
         val (resTable, tTestRes) = limmaComputation?.run(table, params, step)!!

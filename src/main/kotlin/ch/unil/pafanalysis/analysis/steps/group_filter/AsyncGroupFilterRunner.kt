@@ -1,15 +1,25 @@
 package ch.unil.pafanalysis.analysis.steps.group_filter
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.common.ReadTableData
 import ch.unil.pafanalysis.common.WriteTableData
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncGroupFilterRunner() : CommonStep() {
+class AsyncGroupFilterRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val writeTableData = WriteTableData()
@@ -25,13 +35,13 @@ class AsyncGroupFilterRunner() : CommonStep() {
                 results = gson.toJson(filterRes),
             )
         }
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     fun filterTable(
         step: AnalysisStep?
     ): GroupFilter {
-        val outputRoot = getOutputRoot()
+        val outputRoot = stepPaths.getOutputRoot()
         val params = gson.fromJson(step?.parameters, GroupFilterParams().javaClass)
         val table = readTableData.getTable(outputRoot + step?.resultTablePath, step?.commonResult?.headers)
         val fltTable = fixFilterRunner?.run(table, params, step?.columnInfo)

@@ -2,15 +2,25 @@ package ch.unil.pafanalysis.analysis.steps.imputation
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.Header
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.common.*
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.env.Environment
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncImputationRunner() : CommonStep() {
+class AsyncImputationRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val writeTableData = WriteTableData()
@@ -38,14 +48,14 @@ class AsyncImputationRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     fun transformTable(
         step: AnalysisStep?,
         params: ImputationParams
     ): Triple<Int?, Int?, String?> {
-        val table = readTableData.getTable(getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
+        val table = readTableData.getTable(stepPaths.getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
 
         val (selHeaders, ints) = if(params.intCol == null && params.selColIdxs.isNullOrEmpty()) {
             readTableData.getDoubleMatrix(table, step?.columnInfo?.columnMapping?.intCol, step?.columnInfo?.columnMapping?.experimentDetails)
@@ -65,13 +75,13 @@ class AsyncImputationRunner() : CommonStep() {
             } else c
         }
 
-        writeTableData.write(getOutputRoot() + step?.resultTablePath, table.copy(cols = newCols))
+        writeTableData.write(stepPaths.getOutputRoot() + step?.resultTablePath, table.copy(cols = newCols))
 
         return if (imputedRows != null) {
             val imputationTable = ImputationTable(selHeaders, imputedRows)
             val mergedImpTable = mergeImputationTables(imputationTable, step?.imputationTablePath, table.headers)
             val imputationFileName = step?.resultTablePath?.replace(".txt", "_imputation.txt")
-            writeImputation.write(getOutputRoot() + imputationFileName, mergedImpTable)
+            writeImputation.write(stepPaths.getOutputRoot() + imputationFileName, mergedImpTable)
             val nrImputed: Int = imputedRows.sumOf { r -> r.sumOf { (if (it) 1 else 0).toInt() } }
             val nrImputedGroups: Int? = imputedRows.map { r -> if(r.find { it } == true) 1 else 0 }.sum()
             Triple(nrImputed, nrImputedGroups, imputationFileName)

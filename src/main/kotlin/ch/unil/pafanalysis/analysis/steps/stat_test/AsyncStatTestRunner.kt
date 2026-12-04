@@ -2,7 +2,6 @@ package ch.unil.pafanalysis.analysis.steps.stat_test
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.Header
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.limma.Limma
 import ch.unil.pafanalysis.analysis.steps.limma.LimmaComputation
 import ch.unil.pafanalysis.analysis.steps.limma.LimmaParams
@@ -15,9 +14,20 @@ import ch.unil.pafanalysis.common.WriteTableData
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncStatTestRunner() : CommonStep() {
+class AsyncStatTestRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val writeTableData = WriteTableData()
@@ -38,11 +48,11 @@ class AsyncStatTestRunner() : CommonStep() {
                 commonResult = newStep.commonResult?.copy(headers = res.headers)
             )
         }
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun computeStatTest(step: AnalysisStep?): StatTestRes {
-        val outputRoot = getOutputRoot()
+        val outputRoot = stepPaths.getOutputRoot()
         val statTestParams = gson.fromJson(step?.parameters, StatTestParams().javaClass)
         val table = readTableData.getTable(outputRoot + step?.resultTablePath, step?.commonResult?.headers)
 

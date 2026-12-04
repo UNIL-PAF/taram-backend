@@ -6,7 +6,7 @@ import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.service.AnalysisRepository
 import ch.unil.pafanalysis.analysis.service.AnalysisService
 import ch.unil.pafanalysis.analysis.service.AnalysisStepService
-import ch.unil.pafanalysis.analysis.steps.CommonStep
+import ch.unil.pafanalysis.analysis.steps.StepRunnerRegistry
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.analysis.steps.StepNames
 import ch.unil.pafanalysis.analysis.steps.add_column.AddColumnParams
@@ -55,7 +55,7 @@ class ZipService {
     private var echartsServer: EchartsServer? = null
 
     @Autowired
-    private var commonStep: CommonStep? = null
+    private var stepRunnerRegistry: StepRunnerRegistry? = null
 
     @Autowired
     private var env: Environment? = null
@@ -170,7 +170,7 @@ class ZipService {
                 if (zipSelection.steps != null && zipSelection.steps.contains(step.id!!)) {
                     val idx = i + 1
                     val mainTable = if (zipSelection.mainTables?.contains(step.id) == true) listOf("tables/Table-$idx.txt") else emptyList()
-                    val specialTable = if (zipSelection.specialTables?.contains(step.id) == true) listOf("tables/" + commonStep?.getRunner(
+                    val specialTable = if (zipSelection.specialTables?.contains(step.id) == true) listOf("tables/" + stepRunnerRegistry?.getRunner(
                         step.type
                     )?.getOtherTableName(idx)) else emptyList()
                     val plots = if (zipSelection.plots?.contains(step.id) == true) {
@@ -196,7 +196,7 @@ class ZipService {
                 File(origTableFile).copyTo(File("$tableDir/Table-$idx.txt"))
             }
             if(zipSelection.specialTables?.contains(step.id) == true) {
-                commonStep?.getRunner(step.type)?.getOtherTable(step, tableDir, idx)
+                stepRunnerRegistry?.getRunner(step.type)?.getOtherTable(step, tableDir, idx)
             }
         }
     }

@@ -3,7 +3,8 @@ package ch.unil.pafanalysis.controllers
 import ch.unil.pafanalysis.analysis.model.*
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType.*
 import ch.unil.pafanalysis.analysis.service.*
-import ch.unil.pafanalysis.analysis.steps.CommonStep
+import ch.unil.pafanalysis.analysis.steps.StepRunnerRegistry
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
 import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import ch.unil.pafanalysis.analysis.steps.initial_result.InitialResultRunner
 import ch.unil.pafanalysis.analysis.steps.one_d_enrichment.FullEnrichmentTable
@@ -43,7 +44,10 @@ class AnalysisStepController {
     private var oneDEnrichmentRunner: OneDEnrichmentRunner? = null
 
     @Autowired
-    private var commonStep: CommonStep? = null
+    private var stepRunnerRegistry: StepRunnerRegistry? = null
+
+    @Autowired
+    private var stepLifecycle: StepLifecycleService? = null
 
     @Autowired
     private var proteinTableService: ProteinTableService? = null
@@ -54,13 +58,13 @@ class AnalysisStepController {
     @GetMapping(path = ["/protein-table/{stepId}"])
     fun getProteinTable(@PathVariable(value = "stepId") stepId: Int): ProteinTable? {
         val step = analysisStepRepository?.findById(stepId)
-        return proteinTableService?.getProteinTable(step, commonStep?.getSelProts(step), step?.analysis?.result?.type)
+        return proteinTableService?.getProteinTable(step, stepRunnerRegistry?.getSelProts(step), step?.analysis?.result?.type)
     }
 
     @GetMapping(path = ["/results/{stepId}"])
     fun getResults(@PathVariable(value = "stepId") stepId: Int): String? {
         val step = analysisStepRepository?.findById(stepId)
-        return commonStep?.getRunner(step?.type)?.getResult(step)
+        return stepRunnerRegistry?.getRunner(step?.type)?.getResult(step)
     }
 
     @GetMapping(path = ["/full-enrichment-table/{stepId}"])
@@ -85,7 +89,7 @@ class AnalysisStepController {
             val nextStep = analysisStepRepository?.findById(step.nextId)
             asyncAnaysisStepService?.setAllStepsStatus(nextStep, AnalysisStepStatus.IDLE)
         }
-        return commonStep?.addStep(stepId, stepParams)?.status
+        return stepLifecycle?.addStep(stepId, stepParams)?.status
     }
 
     @PostMapping(path = ["/plot-options/{stepId}"])
@@ -114,7 +118,7 @@ class AnalysisStepController {
         @PathVariable(value = "stepId") stepId: Int
     ): String? {
         val step = analysisStepRepository?.findById(stepId)
-        val selIds = commonStep?.getRunner(step?.type)?.switchSel(step, selId)
+        val selIds = stepRunnerRegistry?.getRunner(step?.type)?.switchSel(step, selId)
         return selIds?.joinToString(", ")
     }
 
@@ -137,7 +141,7 @@ class AnalysisStepController {
                 if (analysisStep?.type == INITIAL_RESULT.value) {
                     initialResult?.updateColumnParams(analysisStep, stepParams)
                 } else {
-                    commonStep?.getRunner(analysisStep?.type)?.run(
+                    stepRunnerRegistry?.getRunner(analysisStep?.type)?.run(
                         analysisStep?.beforeId!!,
                         analysisStep,
                         stepParams
@@ -187,7 +191,7 @@ class AnalysisStepController {
     @GetMapping(path = ["/result/{stepId}"])
     fun getResult(@PathVariable(value = "stepId") stepId: Int): ResponseEntity<ByteArray>? {
         val step = analysisStepRepository?.findById(stepId)
-        val contents = commonStep?.getRunner(step?.type)?.getResultByteArray(step)
+        val contents = stepRunnerRegistry?.getRunner(step?.type)?.getResultByteArray(step)
 
         val headers = HttpHeaders();
         headers.contentType = MediaType.TEXT_PLAIN;

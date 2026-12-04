@@ -2,7 +2,7 @@ package ch.unil.pafanalysis.templates.service
 
 import ch.unil.pafanalysis.analysis.model.*
 import ch.unil.pafanalysis.analysis.service.*
-import ch.unil.pafanalysis.analysis.steps.CommonStep
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
 import ch.unil.pafanalysis.analysis.steps.initial_result.InitialResultRunner
 import ch.unil.pafanalysis.templates.model.Template
 import ch.unil.pafanalysis.templates.model.TemplateStep
@@ -33,7 +33,7 @@ class TemplateService {
     private var analysisService: AnalysisService? = null
 
     @Autowired
-    private var commonStep: CommonStep? = null
+    private var stepLifecycle: StepLifecycleService? = null
 
     @Autowired
     private var initialResultRunner: InitialResultRunner? = null
@@ -113,7 +113,7 @@ class TemplateService {
 
         template?.templateSteps?.fold(lastStep){ acc, tmpl ->
             if(tmpl.type != AnalysisStepType.INITIAL_RESULT.value){
-                val newStep = commonStep?.addStep(acc!!.id!!, AnalysisStepParams(type = tmpl.type, params = tmpl.parameters))
+                val newStep = stepLifecycle?.addStep(acc!!.id!!, AnalysisStepParams(type = tmpl.type, params = tmpl.parameters))
                 // we need a little sleep to make things run smoothly..
                 TimeUnit.MILLISECONDS.sleep(500)
                 val doneStep = waitTillDone(newStep)

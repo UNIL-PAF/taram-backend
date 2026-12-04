@@ -4,7 +4,7 @@ import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.ExpInfo
 import ch.unil.pafanalysis.analysis.model.ProteinGroup
 import ch.unil.pafanalysis.analysis.model.ProteinTable
-import ch.unil.pafanalysis.analysis.steps.CommonStep
+import ch.unil.pafanalysis.analysis.steps.StepPaths
 import ch.unil.pafanalysis.common.DefaultColors
 import ch.unil.pafanalysis.common.HeaderTypeMapping
 import ch.unil.pafanalysis.common.ReadTableData
@@ -20,10 +20,10 @@ class ProteinTableService {
     private val hMap = HeaderTypeMapping()
 
     @Autowired
-    private var commonStep: CommonStep? = null
+    private var stepPaths: StepPaths? = null
 
     fun getProteinTable(step: AnalysisStep?, selProteins: List<Pair<String, String?>>?, resType: String?): ProteinTable {
-        val table = readTable.getTable(commonStep?.getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
+        val table = readTable.getTable(stepPaths?.getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
         val defaultInt = step?.columnInfo?.columnMapping?.intCol
         val protTable = tableToProteinTable(
             table = table,

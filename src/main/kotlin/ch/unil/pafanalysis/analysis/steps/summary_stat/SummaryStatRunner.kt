@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.summary_stat
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import ch.unil.pafanalysis.analysis.steps.boxplot.BoxPlot
 import com.itextpdf.kernel.geom.PageSize
@@ -20,9 +19,16 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.nio.file.Path
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import com.google.gson.Gson
 
 @Service
-class SummaryStatRunner() : CommonStep(), CommonRunner {
+class SummaryStatRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -35,7 +41,7 @@ class SummaryStatRunner() : CommonStep(), CommonRunner {
 
     override var type: AnalysisStepType? = AnalysisStepType.SUMMARY_STAT
 
-    fun getParameters(step: AnalysisStep?): SummaryStatParams {
+    override fun getParameters(step: AnalysisStep?): SummaryStatParams {
         return if (step?.parameters != null) gson.fromJson(
             step?.parameters,
             SummaryStatParams().javaClass
@@ -47,7 +53,7 @@ class SummaryStatRunner() : CommonStep(), CommonRunner {
     }
 
     override fun run(oldStepId: Int, step: AnalysisStep?, params: String?): AnalysisStep {
-        val newStep = runCommonStep(type!!, version, oldStepId, false, step, params)
+        val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, false, step, params)
         asyncRunner?.runAsync(oldStepId, newStep)
         return newStep!!
     }

@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.pca
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import ch.unil.pafanalysis.analysis.steps.boxplot.BoxPlot
 import ch.unil.pafanalysis.analysis.steps.scatter_plot.ScatterPlotParams
@@ -16,10 +15,21 @@ import com.itextpdf.layout.element.Paragraph
 import com.itextpdf.layout.element.Text
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
+import com.google.gson.Gson
 
 
 @Service
-class PcaRunner() : CommonStep(), CommonRunner {
+class PcaRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private var analysisStepRepository: AnalysisStepRepository? = null
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -34,7 +44,7 @@ class PcaRunner() : CommonStep(), CommonRunner {
     @Autowired
     var pcaPdf: PcaPdf? = null
 
-    fun getParameters(step: AnalysisStep?): PcaParams {
+    override fun getParameters(step: AnalysisStep?): PcaParams {
         return if(step?.parameters != null) gson.fromJson(step?.parameters, PcaParams().javaClass) else PcaParams()
     }
 
@@ -43,7 +53,7 @@ class PcaRunner() : CommonStep(), CommonRunner {
     }
 
     override fun run(oldStepId: Int, step: AnalysisStep?, params: String?): AnalysisStep {
-        val newStep = runCommonStep(type!!, version, oldStepId, false, step, params)
+        val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, false, step, params)
         asyncBoxplotRunner?.runAsync(oldStepId, newStep)
         return newStep!!
     }

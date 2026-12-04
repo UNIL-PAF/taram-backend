@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.initial_result
 import ch.unil.pafanalysis.analysis.model.*
 import ch.unil.pafanalysis.analysis.service.ColumnInfoService
 import ch.unil.pafanalysis.analysis.steps.CommonResult
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.analysis.steps.initial_result.fragpipe.AdaptFragPipeTable
 import ch.unil.pafanalysis.analysis.steps.initial_result.fragpipe.InitialFragPipeRunner
@@ -24,9 +23,28 @@ import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 import java.io.File
 import java.sql.Timestamp
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
+import ch.unil.pafanalysis.analysis.service.ColumnInfoRepository
+import com.google.gson.Gson
 
 @Service
-class AsyncInitialResultRunner(): CommonStep(){
+class AsyncInitialResultRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    @Autowired
+    private var analysisStepRepository: AnalysisStepRepository? = null
+
+    @Autowired
+    private var columnInfoRepository: ColumnInfoRepository? = null
+
+    private val gson = Gson()
 
     private val readTable = ReadTableData()
     private val writeTable = WriteTableData()
@@ -42,7 +60,7 @@ class AsyncInitialResultRunner(): CommonStep(){
 
     @Async
     fun run(emptyStep: AnalysisStep?): AnalysisStep?{
-        val stepWithPath = setMainPaths(emptyStep?.analysis, emptyStep)
+        val stepWithPath = stepPaths.setMainPaths(emptyStep?.analysis, emptyStep)
 
         val step: AnalysisStep? = try {
             val s = prepareInitialTable(stepWithPath)
@@ -91,10 +109,10 @@ class AsyncInitialResultRunner(): CommonStep(){
             // if there is no initial table we have to create it
             val (initialTable, initialCommonRes) = if(initialResult?.initialCommonResult == null || initialResult.initialTablePath == null) {
                 val originalTableAndInfo = getOriginalTableAndInfo(analysisStep)
-                if(originalTableAndInfo?.table != null) writeTable.write(getOutputRoot() + originalTableAndInfo.tablePath, originalTableAndInfo.table)
+                if(originalTableAndInfo?.table != null) writeTable.write(stepPaths.getOutputRoot() + originalTableAndInfo.tablePath, originalTableAndInfo.table)
                 Pair(originalTableAndInfo?.table, originalTableAndInfo?.commonResult)
             }else{
-                val existingInitialTable = ReadTableData().getTable(getOutputRoot() + initialResult.initialTablePath, initialResult.initialCommonResult.headers)
+                val existingInitialTable = ReadTableData().getTable(stepPaths.getOutputRoot() + initialResult.initialTablePath, initialResult.initialCommonResult.headers)
                 Pair(existingInitialTable, initialResult.initialCommonResult)
             }
 
@@ -127,7 +145,7 @@ class AsyncInitialResultRunner(): CommonStep(){
 
             analysisStepRepository?.saveAndFlush(finalStep)
 
-            updateNextStep(finalStep)
+            stepLifecycle.updateNextStep(finalStep)
         }catch (e: Exception) {
             e.printStackTrace()
             val stepWithError = analysisStep.copy(status = AnalysisStepStatus.ERROR.value, error = "Something went wrong while changing groups.")
@@ -137,7 +155,7 @@ class AsyncInitialResultRunner(): CommonStep(){
 
     private fun createInitialTable(table: Table, stepPath: String?): String?{
         val initialTablePath = "$stepPath/initial_table.txt"
-        val fullPath = getOutputRoot()?.plus(initialTablePath)
+        val fullPath = stepPaths.getOutputRoot()?.plus(initialTablePath)
         return if(fullPath !== null){
             writeTable.write(fullPath, table)
             initialTablePath
@@ -154,8 +172,8 @@ class AsyncInitialResultRunner(): CommonStep(){
 
     private fun getOriginalTableAndInfo(analysisStep: AnalysisStep?): OriginalTableAndInfo?{
         val resultType = ResultType.fromValue(analysisStep?.analysis?.result?.type)
-        val outputRoot = getOutputRoot()
-        val sourcePath = getResultPath(analysisStep?.analysis)
+        val outputRoot = stepPaths.getOutputRoot()
+        val sourcePath = stepPaths.getResultPath(analysisStep?.analysis)
         val result = analysisStep?.analysis?.result
 
         val newTable = copyResultsTable(outputRoot?.plus(analysisStep?.resultPath), result?.resFile, sourcePath, resultType)
@@ -176,17 +194,17 @@ class AsyncInitialResultRunner(): CommonStep(){
 
     private fun prepareInitialTable(analysisStep: AnalysisStep?): AnalysisStep?{
         val resultType = ResultType.fromValue(analysisStep?.analysis?.result?.type)
-        val resultPath = getResultPath(analysisStep?.analysis)
+        val resultPath = stepPaths.getResultPath(analysisStep?.analysis)
         val originalTableAndInfo = getOriginalTableAndInfo(analysisStep)
             ?: throw StepException("Cannot parse the original table.")
 
-        writeTable.write(getOutputRoot() + originalTableAndInfo.tablePath, originalTableAndInfo.table)
+        writeTable.write(stepPaths.getOutputRoot() + originalTableAndInfo.tablePath, originalTableAndInfo.table)
         val initialTablePath = createInitialTable(originalTableAndInfo.table, analysisStep?.resultPath)
 
         // save and flush columnInfo
         columnInfoRepository?.saveAndFlush(originalTableAndInfo.columnInfo)
 
-        val newTableHash = Crc32HashComputations().computeFileHash(File(getOutputRoot() + originalTableAndInfo.tablePath))
+        val newTableHash = Crc32HashComputations().computeFileHash(File(stepPaths.getOutputRoot() + originalTableAndInfo.tablePath))
         val freshResult = createInitialResult(resultPath, analysisStep?.analysis?.result?.resFile, resultType, originalTableAndInfo.table)?.copy(initialCommonResult = originalTableAndInfo.commonResult)
         val initialResult = freshResult?.copy(initialTablePath = initialTablePath)
 
@@ -236,10 +254,10 @@ class AsyncInitialResultRunner(): CommonStep(){
 
         val colsFlt = newCols?.filterIndexed{i, _ -> !fltIdx.contains(i)}
         val corrIdxHeaders = fltHeaders.mapIndexed { i, h -> h.copy(idx = i)  }
-        WriteTableData().write(getOutputRoot() + analysisStep?.resultTablePath, Table(headers = corrIdxHeaders, cols = colsFlt))
+        WriteTableData().write(stepPaths.getOutputRoot() + analysisStep?.resultTablePath, Table(headers = corrIdxHeaders, cols = colsFlt))
 
         val resultType = ResultType.fromValue(analysisStep?.analysis?.result?.type)
-        val resTable =  getResultTablePath(
+        val resTable =  stepPaths.getResultTablePath(
             modifiesResult = true,
             oldStep = analysisStep,
             oldTablePath = analysisStep?.resultTablePath,
@@ -314,7 +332,7 @@ class AsyncInitialResultRunner(): CommonStep(){
         resultType: ResultType
     ): File {
         val timestamp = Timestamp(System.currentTimeMillis())
-        return copyResultTableWithName(outputPath, resultFile, sourcePath, timestamp, getResTableName(resultType))
+        return copyResultTableWithName(outputPath, resultFile, sourcePath, timestamp, stepPaths.getResTableName(resultType))
     }
 
     private fun copyResultTableWithName(

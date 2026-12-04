@@ -2,7 +2,6 @@ package ch.unil.pafanalysis.analysis.steps.one_d_enrichment
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.Header
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.annotations.model.AnnotationInfo
 import ch.unil.pafanalysis.annotations.service.AnnotationRepository
@@ -14,15 +13,23 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.env.Environment
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 
 @Service
-class AsyncOneDEnrichmentRunner() : CommonStep() {
-
-    var logger: Logger = LoggerFactory.getLogger(AsyncOneDEnrichmentRunner::class.java)
+class AsyncOneDEnrichmentRunner() {
 
     @Autowired
-    val runner: OneDEnrichmentRunner? = null
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
+
+    var logger: Logger = LoggerFactory.getLogger(AsyncOneDEnrichmentRunner::class.java)
 
     @Autowired
     val comp: OneDEnrichmentComputation? = null
@@ -54,7 +61,7 @@ class AsyncOneDEnrichmentRunner() : CommonStep() {
             val annoId = params.annotationId ?: throw StepException("Could not load annotation [$params.annotationId].")
             val anno = annotationRepository?.findById(annoId)
 
-            val outputRoot = getOutputRoot()
+            val outputRoot = stepPaths.getOutputRoot()
             val table: Table = readTableData.getTable(outputRoot + newStep?.resultTablePath, newStep?.commonResult?.headers)
 
             // compute
@@ -77,13 +84,13 @@ class AsyncOneDEnrichmentRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun addAnnotationsToResultTable(step: AnalysisStep?, table: Table?, resType: String?, annotationPath: String?, params: OneDEnrichmentParams): List<Header>? {
         val newTable = AnnotationColumnAdd.addAnnotations(table, resType, annotationPath, params)
         // write table
-        if(newTable != null) writeTableData.write(getOutputRoot() + step?.resultTablePath, newTable)
+        if(newTable != null) writeTableData.write(stepPaths.getOutputRoot() + step?.resultTablePath, newTable)
         // add new headers
         return newTable?.headers
     }
@@ -121,7 +128,7 @@ class AsyncOneDEnrichmentRunner() : CommonStep() {
         val currentDateTime: java.util.Date = java.util.Date()
         val currentTimestamp: Long = currentDateTime.time
         val fileName = "enrichment_table_$currentTimestamp.txt"
-        val filePath = getOutputRoot() + resultPath + "/" + fileName
+        val filePath = stepPaths.getOutputRoot() + resultPath + "/" + fileName
         writeEnrichmentTable.write(filePath, enrichmentRows ?: throw StepException("No enrichment to save."))
         return fileName
     }

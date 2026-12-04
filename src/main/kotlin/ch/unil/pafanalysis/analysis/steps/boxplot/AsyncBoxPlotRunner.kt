@@ -2,7 +2,6 @@ package ch.unil.pafanalysis.analysis.steps.boxplot
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.ExpInfo
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.common.DefaultColors
 import ch.unil.pafanalysis.common.HeaderTypeMapping
 import ch.unil.pafanalysis.common.ReadTableData
@@ -12,9 +11,21 @@ import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 import kotlin.math.log2
 import kotlin.random.Random
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
+import org.springframework.beans.factory.annotation.Autowired
 
 @Service
-class AsyncBoxPlotRunner() : CommonStep() {
+class AsyncBoxPlotRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val hMap = HeaderTypeMapping()
@@ -27,7 +38,7 @@ class AsyncBoxPlotRunner() : CommonStep() {
                 results = gson.toJson(boxplot),
             )
         }
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun createBoxplotObj(analysisStep: AnalysisStep?): BoxPlot {
@@ -40,7 +51,7 @@ class AsyncBoxPlotRunner() : CommonStep() {
         val params = gson.fromJson(analysisStep?.parameters, BoxPlotParams().javaClass)
 
         val table = readTableData.getTable(
-            getOutputRoot().plus(analysisStep?.resultTablePath),
+            stepPaths.getOutputRoot().plus(analysisStep?.resultTablePath),
             analysisStep?.commonResult?.headers
         )
 

@@ -3,16 +3,26 @@ package ch.unil.pafanalysis.analysis.steps.boxplot
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.layout.element.Div
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
+import com.google.gson.Gson
 
 
 @Service
-class BoxPlotRunner() : CommonStep(), CommonRunner {
+class BoxPlotRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private var analysisStepRepository: AnalysisStepRepository? = null
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -24,7 +34,12 @@ class BoxPlotRunner() : CommonStep(), CommonRunner {
     @Autowired
     var boxPlotPdf: BoxPlotPdf? = null
 
-    fun getParameters(step: AnalysisStep?): BoxPlotParams {
+    override fun getSelProts(step: AnalysisStep?): List<Pair<String, String?>>? {
+        val params = getParameters(step)
+        return params.selProts?.mapIndexed { i, s -> Pair(s, params.selProtColors?.getOrNull(i)) }
+    }
+
+    override fun getParameters(step: AnalysisStep?): BoxPlotParams {
         return if(step?.parameters != null) gson.fromJson(step.parameters, BoxPlotParams().javaClass) else BoxPlotParams()
     }
 
@@ -33,7 +48,7 @@ class BoxPlotRunner() : CommonStep(), CommonRunner {
     }
 
     override fun run(oldStepId: Int, step: AnalysisStep?, params: String?): AnalysisStep {
-        val newStep = runCommonStep(type!!, version, oldStepId, false, step, params)
+        val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, false, step, params)
         asyncBoxplotRunner?.runAsync(oldStepId, newStep)
         return newStep!!
     }

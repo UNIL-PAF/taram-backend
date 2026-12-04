@@ -3,16 +3,26 @@ package ch.unil.pafanalysis.analysis.steps.order_columns
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.Header
 import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.common.*
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.env.Environment
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncOrderColumnsRunner() : CommonStep() {
+class AsyncOrderColumnsRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     @Autowired
     private var env: Environment? = null
@@ -51,7 +61,7 @@ class AsyncOrderColumnsRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun moveImputed(step: AnalysisStep?, headers: List<Header>?): String? {
@@ -70,7 +80,7 @@ class AsyncOrderColumnsRunner() : CommonStep() {
             }
 
             val imputationFileName = step?.resultTablePath?.replace(".txt", "_imputation.txt")
-            WriteImputationTableData().write(getOutputRoot() + imputationFileName, imputed.copy(headers = newHeaders))
+            WriteImputationTableData().write(stepPaths.getOutputRoot() + imputationFileName, imputed.copy(headers = newHeaders))
 
             imputationFileName
         } else null

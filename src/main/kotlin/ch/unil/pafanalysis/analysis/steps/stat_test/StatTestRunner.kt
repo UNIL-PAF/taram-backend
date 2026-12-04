@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.stat_test
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.limma.AsyncLimmaRunner
 import ch.unil.pafanalysis.analysis.steps.limma.LimmaParams
 import ch.unil.pafanalysis.analysis.steps.limma.LimmaPdf
@@ -11,9 +10,16 @@ import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.layout.element.Div
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import com.google.gson.Gson
 
 @Service
-class StatTestRunner() : CommonStep(), CommonRunner {
+class StatTestRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -25,7 +31,7 @@ class StatTestRunner() : CommonStep(), CommonRunner {
 
     override var type: AnalysisStepType? = AnalysisStepType.STAT_TEST
 
-    fun getParameters(step: AnalysisStep?): LimmaParams {
+    override fun getParameters(step: AnalysisStep?): LimmaParams {
         return if(step?.parameters != null) gson.fromJson(step.parameters, LimmaParams().javaClass) else LimmaParams()
     }
 
@@ -34,7 +40,7 @@ class StatTestRunner() : CommonStep(), CommonRunner {
     }
 
     override fun run(oldStepId: Int, step: AnalysisStep?, params: String?): AnalysisStep {
-        val newStep = runCommonStep(type!!, version, oldStepId, true, step, params)
+        val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, true, step, params)
         asyncStatTestRunner?.runAsync(oldStepId, newStep)
         return newStep!!
     }

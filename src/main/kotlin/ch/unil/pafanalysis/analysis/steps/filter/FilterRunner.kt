@@ -3,7 +3,6 @@ package ch.unil.pafanalysis.analysis.steps.filter
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import com.itextpdf.kernel.geom.PageSize
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.layout.Document
@@ -13,9 +12,16 @@ import com.itextpdf.layout.element.Text
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import kotlin.math.max
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import com.google.gson.Gson
 
 @Service
-class FilterRunner() : CommonStep(), CommonRunner {
+class FilterRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -27,7 +33,7 @@ class FilterRunner() : CommonStep(), CommonRunner {
 
     override var type: AnalysisStepType? = AnalysisStepType.FILTER
 
-    fun getParameters(step: AnalysisStep?): FilterParams {
+    override fun getParameters(step: AnalysisStep?): FilterParams {
         return if (step?.parameters != null) gson.fromJson(
             step?.parameters,
             FilterParams().javaClass
@@ -39,7 +45,7 @@ class FilterRunner() : CommonStep(), CommonRunner {
     }
 
     override fun run(oldStepId: Int, step: AnalysisStep?, params: String?): AnalysisStep {
-        val newStep = runCommonStep(type!!, version, oldStepId, true, step, params)
+        val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, true, step, params)
         asyncFilterRunner?.runAsync(oldStepId, newStep)
         return newStep!!
     }

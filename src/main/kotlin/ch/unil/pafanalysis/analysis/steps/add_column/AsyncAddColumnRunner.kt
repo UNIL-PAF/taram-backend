@@ -4,7 +4,6 @@ import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.ColType
 import ch.unil.pafanalysis.analysis.model.Header
 import ch.unil.pafanalysis.analysis.service.TableService
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.StepException
 import ch.unil.pafanalysis.common.ReadTableData
 import ch.unil.pafanalysis.common.RegexHelper
@@ -15,9 +14,16 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.env.Environment
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import com.google.gson.Gson
 
 @Service
-class AsyncAddColumnRunner() : CommonStep() {
+class AsyncAddColumnRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    private val gson = Gson()
 
     @Autowired
     private var env: Environment? = null
@@ -55,7 +61,7 @@ class AsyncAddColumnRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun getSelColNames(headers: List<Header>?, selIdxs: List<Int>?): List<String>? {

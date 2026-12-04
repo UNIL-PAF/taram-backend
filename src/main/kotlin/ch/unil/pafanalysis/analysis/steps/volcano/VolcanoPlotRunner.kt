@@ -5,16 +5,26 @@ import ch.unil.pafanalysis.analysis.model.AnalysisStepStatus
 import ch.unil.pafanalysis.analysis.model.AnalysisStepType
 import ch.unil.pafanalysis.analysis.service.AsyncAnalysisStepService
 import ch.unil.pafanalysis.analysis.steps.CommonRunner
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.EchartsPlot
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.layout.element.Div
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.service.AnalysisStepRepository
+import com.google.gson.Gson
 
 
 @Service
-class VolcanoPlotRunner() : CommonStep(), CommonRunner {
+class VolcanoPlotRunner() : CommonRunner {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private var analysisStepRepository: AnalysisStepRepository? = null
+
+    private val gson = Gson()
 
     val version = "1.0"
 
@@ -30,7 +40,11 @@ class VolcanoPlotRunner() : CommonStep(), CommonRunner {
     @Autowired
     private var volcanoPdf: VolcanoPdf? = null
 
-    fun getParameters(step: AnalysisStep?): VolcanoPlotParams {
+    override fun getSelProts(step: AnalysisStep?): List<Pair<String, String?>>? {
+        return getParameters(step).selProteins?.map { Pair(it, null) }
+    }
+
+    override fun getParameters(step: AnalysisStep?): VolcanoPlotParams {
         return if(step?.parameters != null) gson.fromJson(step?.parameters, VolcanoPlotParams().javaClass) else VolcanoPlotParams()
     }
 
@@ -48,7 +62,7 @@ class VolcanoPlotRunner() : CommonStep(), CommonRunner {
 
             val newSteps = availableComps?.fold(Pair(emptyList<AnalysisStep?>(), oldStepId)) { acc, comp ->
                 val newParams = volcanoParams?.copy(comparison = ComparisonParams(group1 = comp.group1, group2 = comp.group2), plotAllComps = false)
-                val newStep = runCommonStep(type!!, version, acc.second, false, step, gson.toJson(newParams))
+                val newStep = stepLifecycle.runCommonStep(type!!, version, acc.second, false, step, gson.toJson(newParams))
                 Pair(acc.first.plus(newStep), newStep!!.id!!)
             }?.first
 
@@ -59,7 +73,7 @@ class VolcanoPlotRunner() : CommonStep(), CommonRunner {
             asyncVolcanoPlotRunner?.runAsync(newSteps?.first())
             newSteps?.last()
         }else{
-            val newStep = runCommonStep(type!!, version, oldStepId, false, step, params)
+            val newStep = stepLifecycle.runCommonStep(type!!, version, oldStepId, false, step, params)
             asyncVolcanoPlotRunner?.runAsync(newStep)
             newStep
         }

@@ -2,7 +2,6 @@ package ch.unil.pafanalysis.analysis.steps.log_transformation
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
 import ch.unil.pafanalysis.analysis.model.Header
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.summary_stat.SummaryStat
 import ch.unil.pafanalysis.common.ReadTableData
 import ch.unil.pafanalysis.common.SummaryStatComputation
@@ -11,9 +10,20 @@ import ch.unil.pafanalysis.common.WriteTableData
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncLogTransformationRunner() : CommonStep() {
+class AsyncLogTransformationRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val writeTableData = WriteTableData()
@@ -25,12 +35,12 @@ class AsyncLogTransformationRunner() : CommonStep() {
     fun runAsync(oldStepId: Int, newStep: AnalysisStep?) {
         val funToRun: () -> AnalysisStep? = {
             val params = gson.fromJson(newStep?.parameters, LogTransformationParams().javaClass)
-            val table = readTableData.getTable(getOutputRoot() + newStep?.resultTablePath, newStep?.commonResult?.headers)
+            val table = readTableData.getTable(stepPaths.getOutputRoot() + newStep?.resultTablePath, newStep?.commonResult?.headers)
             val (selHeaders, ints) = getSelTable(table, newStep, params)
             val transInts = logComp!!.runTransformation(ints, params)
             val newCols = computeTransTable(transInts, table, selHeaders, params)
             val newHeaders = adaptColNames(selHeaders, table.headers, params)
-            writeTableData.write(getOutputRoot() + newStep?.resultTablePath, Table(newHeaders, newCols))
+            writeTableData.write(stepPaths.getOutputRoot() + newStep?.resultTablePath, Table(newHeaders, newCols))
             val logTransRes = getTransformation(selHeaders, transInts)
 
             val commonResult =
@@ -44,7 +54,7 @@ class AsyncLogTransformationRunner() : CommonStep() {
                 commonResult = commonResult,
                 )
         }
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     private fun getSelTable(table: Table?, step: AnalysisStep?, params: LogTransformationParams): Pair<List<Header>, List<List<Double>>> {

@@ -1,7 +1,6 @@
 package ch.unil.pafanalysis.analysis.steps.normalization
 
 import ch.unil.pafanalysis.analysis.model.AnalysisStep
-import ch.unil.pafanalysis.analysis.steps.CommonStep
 import ch.unil.pafanalysis.analysis.steps.summary_stat.SummaryStat
 import ch.unil.pafanalysis.common.HeaderTypeMapping
 import ch.unil.pafanalysis.common.ReadTableData
@@ -11,9 +10,20 @@ import ch.unil.pafanalysis.common.WriteTableData
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
+import ch.unil.pafanalysis.analysis.steps.StepLifecycleService
+import ch.unil.pafanalysis.analysis.steps.StepPaths
+import com.google.gson.Gson
 
 @Service
-class AsyncNormalizationRunner() : CommonStep() {
+class AsyncNormalizationRunner() {
+
+    @Autowired
+    private lateinit var stepLifecycle: StepLifecycleService
+
+    @Autowired
+    private lateinit var stepPaths: StepPaths
+
+    private val gson = Gson()
 
     private val readTableData = ReadTableData()
     private val writeTableData = WriteTableData()
@@ -37,7 +47,7 @@ class AsyncNormalizationRunner() : CommonStep() {
             )
         }
 
-        tryToRun(funToRun, newStep)
+        stepLifecycle.tryToRun(funToRun, newStep)
     }
 
     fun transformTable(
@@ -45,7 +55,7 @@ class AsyncNormalizationRunner() : CommonStep() {
         params: NormalizationParams,
     ): Normalization? {
         val intCol = params.intCol ?: step?.columnInfo?.columnMapping?.intCol
-        val table = readTableData.getTable(getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
+        val table = readTableData.getTable(stepPaths.getOutputRoot() + step?.resultTablePath, step?.commonResult?.headers)
         val (selHeaders, ints) = readTableData.getDoubleMatrix(table, intCol, step?.columnInfo?.columnMapping?.experimentDetails)
 
         val normInts = normComp!!.runNormalization(step, ints, params, intCol)
@@ -57,7 +67,7 @@ class AsyncNormalizationRunner() : CommonStep() {
             } else c
         }
 
-        writeTableData.write(getOutputRoot() + step?.resultTablePath, table.copy(cols = newCols))
+        writeTableData.write(stepPaths.getOutputRoot() + step?.resultTablePath, table.copy(cols = newCols))
 
         val summaryStatComp = SummaryStatComputation()
         val basicStat = summaryStatComp.getBasicSummaryStat(normInts, selHeaders)
